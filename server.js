@@ -15,14 +15,18 @@ const express = require("express"),
   util = require('util'),
   exec = util.promisify(require('child_process').exec),
   crypto = require('crypto'),
+  NGINX_MODE = process.env.NGINX_MODE === 'true',
   PORT = Number(process.env.PORT || 443),
+  NGINX_PORT = Number(process.env.NGINX_PORT || 3000),
   HTTP_PORT = Number(process.env.HTTP_PORT || 80),
+  NGINX_HOST = process.env.NGINX_HOST || '127.0.0.1',
   PUBLIC_HOSTNAME = process.env.PUBLIC_HOSTNAME || 'christopherdonner.ca',
   LETSENCRYPT_LIVE_DIR = process.env.LETSENCRYPT_LIVE_DIR || path.join('/etc/letsencrypt/live', PUBLIC_HOSTNAME),
   TLS_KEY_PATH = process.env.TLS_KEY_PATH || path.join(LETSENCRYPT_LIVE_DIR, 'privkey.pem'),
   TLS_CERT_PATH = process.env.TLS_CERT_PATH || path.join(LETSENCRYPT_LIVE_DIR, 'fullchain.pem'),
   ACME_WEBROOT = path.resolve(process.env.ACME_WEBROOT || path.join(__dirname, 'acme-webroot')),
-  DEV_HTTP = process.env.DEV_HTTP === 'true';
+  DEV_HTTP = process.env.DEV_HTTP === 'true',
+  STORE_ENABLED = (process.env.STORE_ENABLED || 'true').trim().toLowerCase() === 'true';
 
 const { initializeVisitorLog, makeVisitorLogEntry, appendVisitorLog } = require('./visitorLogger');
 const { calculateShippingCents } = require('./orderPricing');
@@ -40,13 +44,14 @@ let id = 0,
     print4x6: priceFromEnvironment('PRINT_4X6_PRICE_CENTS', 1500),
     print8x10: priceFromEnvironment('PRINT_8X10_PRICE_CENTS', 2500),
     tshirt: priceFromEnvironment('TSHIRT_PRICE_CENTS', 3500),
-    printShipping: priceFromEnvironment('PRINT_SHIPPING_CENTS', 100),
-    tshirtShipping: priceFromEnvironment('TSHIRT_SHIPPING_CENTS', 1000)
+    printShipping: priceFromEnvironment('PRINT_SHIPPING_CENTS', 200),
+    tshirtShipping: priceFromEnvironment('TSHIRT_SHIPPING_CENTS', 900)
   };
 
 // Sets up the Express app to handle data parsing
 app.use(express.urlencoded({ extended: true, limit: '32kb' }));
 app.use(express.json({ limit: '32kb' }));
+if (DEV_HTTP || NGINX_MODE) app.set('trust proxy', 'loopback');
 if (!DEV_HTTP) {
   app.use((req, res, next) => {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000');
@@ -60,6 +65,12 @@ app.use(express.static('public'));
 app.engine("handlebars", exphbs({ defaultLayout: "main", partialsDir: __dirname + "/views/" }));
 app.set("view engine", "handlebars");
 app.locals.commerce = { ...commercePrices, paymentEmail: process.env.PAYMENT_EMAIL || '' };
+app.locals.store_enabled = STORE_ENABLED;
+
+function requireStoreEnabled(req, res, next) {
+  if (!STORE_ENABLED) return res.status(404).send('Not found.');
+  next();
+}
 
 function priceFromEnvironment(name, fallback) {
   const value = Number(process.env[name]);
@@ -211,7 +222,7 @@ async function buildGallery() {
             const caption = await blip(file);
 
             imagesArray.unshift({
-              name: file,
+              name: file.replace(/^\d{8}\s*-\s*/, ''),
               image: `img/${file}`,
               thumb: `img/${file}.thumb.png`,
               description: caption.trim(),
@@ -280,11 +291,15 @@ app.get('/about', (req, res) => {
   res.render("about", { directoryListSimple: directoryListSimple });
 });
 
+app.get('/how-it-works', (req, res) => {
+  res.render('how-it-works', { directoryListSimple: directoryListSimple });
+});
+
 app.get('/cv', (req, res) => {
   res.render("cv", { directoryListSimple: directoryListSimple, images: imagesArray });
 });
 
-app.get('/cart', (req, res) => {
+app.get('/cart', requireStoreEnabled, (req, res) => {
   res.render('cart', { directoryListSimple: directoryListSimple });
 });
 
@@ -360,7 +375,7 @@ app.post('/admin/orders/:id/delete', requireAdmin, requireAdminCsrf, (req, res) 
   return res.redirect(303, '/admin/orders');
 });
 
-app.post('/orders', async (req, res) => {
+app.post('/orders', requireStoreEnabled, async (req, res) => {
   const formData = {
     customerName: String(req.body.customerName || '').trim(),
     customerEmail: String(req.body.customerEmail || '').trim(),
@@ -436,7 +451,7 @@ app.post('/orders', async (req, res) => {
   const shippingCents = calculateShippingCents(items, {
     print: commercePrices.printShipping,
     tshirt: commercePrices.tshirtShipping
-  });
+  }, subtotalCents);
   const order = {
     ...formData,
     subtotalCents,
@@ -480,12 +495,21 @@ app.post('/orders', async (req, res) => {
   });
 });
 
-if (DEV_HTTP) {
+if (DEV_HTTP && NGINX_MODE) {
+  throw new Error('DEV_HTTP and NGINX_MODE cannot both be enabled.');
+} else if (DEV_HTTP) {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('DEV_HTTP cannot be enabled when NODE_ENV=production.');
   }
-  http.createServer(app).listen(PORT, () => {
+  http.createServer(app).listen(PORT, '127.0.0.1', () => {
     console.log(`Development HTTP server listening on port ${PORT}; do not use this mode in production.`);
+  });
+} else if (NGINX_MODE) {
+  if (!['127.0.0.1', '::1'].includes(NGINX_HOST)) {
+    throw new Error('NGINX_HOST must be a loopback address so the application is not exposed without TLS.');
+  }
+  http.createServer(app).listen(NGINX_PORT, NGINX_HOST, () => {
+    console.log(`NGINX upstream listening on http://${NGINX_HOST}:${NGINX_PORT}`);
   });
 } else {
   if (!/^[a-z0-9.-]+$/i.test(PUBLIC_HOSTNAME)) {
