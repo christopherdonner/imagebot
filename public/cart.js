@@ -55,7 +55,7 @@ function updateViewerPrice() {
   variant.replaceChildren(...options.map((size) => {
     const option = document.createElement('option');
     option.value = size;
-    option.textContent = isShirt ? size : `${size.replace('x', ' x ')} in`;
+    option.textContent = isShirt ? size : size === '4x6' ? 'Small' : 'Large';
     return option;
   }));
   if (options.includes(previousVariant)) variant.value = previousVariant;
@@ -113,7 +113,8 @@ function createCartRow(item, prices) {
   const name = document.createElement('h3');
   name.textContent = item.artworkName || item.artworkPath.split('/').pop();
   const product = document.createElement('p');
-  product.textContent = `${item.productType === 'tshirt' ? 'T-shirt' : 'Print'} / ${item.variant}`;
+  const printSize = item.variant === '4x6' ? 'Small' : 'Large';
+  product.textContent = `${item.productType === 'tshirt' ? 'T-shirt' : 'Print'} / ${item.productType === 'print' ? printSize : item.variant}`;
   detail.append(name, product);
   row.appendChild(detail);
 
@@ -191,10 +192,9 @@ function renderCart() {
   empty.hidden = cart.length !== 0;
 
   const subtotal = cart.reduce((sum, item) => sum + priceFor(item.productType, item.variant, prices) * item.quantity, 0);
-  const shipping = cart.reduce((sum, item) => {
-    const rate = item.productType === 'tshirt' ? prices.tshirtShipping : prices.printShipping;
-    return sum + rate * item.quantity;
-  }, 0);
+  const shipping = subtotal >= 10000 ? 0 : (
+    cart.some((item) => item.productType === 'tshirt') ? prices.tshirtShipping : 0
+  ) + (cart.some((item) => item.productType === 'print') ? prices.printShipping : 0);
   document.querySelector('#cart-subtotal').textContent = currency(subtotal);
   document.querySelector('#cart-shipping').textContent = currency(shipping);
   document.querySelector('#cart-total').textContent = currency(subtotal + shipping);

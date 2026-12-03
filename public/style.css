@@ -295,10 +295,7 @@ nav {
   display: flex;
   justify-content: left;
   align-items: center;
-  position: sticky;
-  top: 0;
   background: rgba(238, 238, 238, 0.96);
-  z-index: 1000;
   padding: 8px 0;
   backdrop-filter: blur(4px);
 }
@@ -361,6 +358,62 @@ cv {
   font-size: 14px;
   align-items: center;
   margin: 0 30% 0 20%;
+}
+
+.how-it-works {
+  width: min(780px, calc(100% - 40px));
+  margin: 28px auto 56px;
+  color: #20201e;
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1.65;
+}
+
+.how-it-works-heading {
+  margin-bottom: 30px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #aaa;
+}
+
+.how-it-works-kicker {
+  margin: 0 0 8px;
+  color: #87311f;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.how-it-works h2 {
+  margin: 0 0 8px;
+  font-size: 34px;
+  font-weight: 500;
+}
+
+.how-it-works-heading > p:last-child {
+  margin: 0;
+  color: #555;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.how-it-works section {
+  margin: 0 0 24px;
+}
+
+.how-it-works h3 {
+  margin: 0 0 7px;
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.how-it-works section p {
+  max-width: 72ch;
+  margin: 0 0 10px;
+}
+
+.how-it-works code {
+  padding: 1px 4px;
+  background: #e2dfd7;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.9em;
 }
 
 header h1 span {
@@ -544,8 +597,16 @@ header h1 span {
   --shop-accent-dark: #87311f;
 }
 
+body.store-disabled .storefront {
+  display: none !important;
+}
+
 header {
-  position: relative;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  z-index: 9500;
+  background: #eee;
 }
 
 .shop-cart {

@@ -1,0 +1,37 @@
+<main class="how-it-works">
+  <header class="how-it-works-heading">
+    <p class="how-it-works-kicker">A GALLERY YOU CAN HOST YOURSELF</p>
+    <h2>How it works</h2>
+    <p>Christopher Donner made the drawings in this gallery and built Imagebot to share them online.</p>
+    <p>The same project is easy to adapt for your own work. Drop artwork into folders, and Imagebot turns that structure into a browsable gallery.</p>
+  </header>
+
+  <section>
+    <h3>Start with your folders</h3>
+    <p>Put image files in <code>public/img</code>. You can group work into subfolders, such as <code>public/img/paper</code> and <code>public/img/sidewalk</code>. On startup, Imagebot scans the image directory and its subfolders, so you do not need to enter each image into a page by hand.</p>
+    <p>Each subfolder becomes a link in the site header and opens a gallery containing that folder's images. Add or rename folders to organize the navigation around your own work.</p>
+  </section>
+
+  <section>
+    <h3>Captions are generated for you</h3>
+    <p>For each image, the server runs the configured local BLIP captioning models and collects their suggestions. A reviewer compares the captions against the image and chooses the best description. The captions make the gallery easier to browse and provide context for each drawing.</p>
+  </section>
+
+  <section>
+    <h3>Small thumbnails, full-size artwork</h3>
+    <p>During gallery setup, Imagebot creates a small thumbnail beside each source image. Gallery pages initially reference those thumbnails, so the browser downloads much less image data to lay out the page. The original remains available when someone opens or explores an artwork.</p>
+    <p>Thumbnails are generated on the server and saved alongside your images, which keeps later page views quick and avoids resizing the full-size artwork in every visitor's browser.</p>
+  </section>
+
+  <section>
+    <h3>Bring your own gallery</h3>
+    <p>To make a gallery of your own, install the project dependencies, copy <code>.env.example</code> to <code>.env</code>, set the options for your environment, and add your artwork under <code>public/img</code>. Start the server and it builds the gallery from the directory structure. You can begin with one folder and add more as your collection grows.</p>
+    <p>Caption generation uses local models, so allow time for the initial model downloads and image processing when the gallery is first built. Keep the generated thumbnail files with the gallery data; the server can recreate them if needed.</p>
+  </section>
+
+  <section>
+    <h3>Your gallery, your platform</h3>
+    <p>Imagebot is open-source software under the ISC license, free to use and adapt. It offers artists a self-hosted home for their work: an alternative to relying only on platforms like Imgur, Instagram, or Pinterest. You control the site and how the gallery is organized; unlike a social feed, it is focused on presenting your collection. Domain and hosting costs, if any, are separate.</p>
+    <p><a href="https://github.com/christopherdonner/imagebot">Explore Imagebot on GitHub</a>.</p>
+  </section>
+</main>

@@ -20,6 +20,7 @@ browse to: localhost on the port specified
 Environment Variables:
 - `VISITORS_LOG` — filename for visitor log output (default: `visitors.log`)
 - `SKIP_IPS` — comma-separated list of IP addresses to exclude from visitor logging
+- `STORE_ENABLED` — set to `false` to hide storefront UI and disable cart checkout (default `true`)
 
 Create a local `.env` file from `.env.example` before starting the server.
 
@@ -37,6 +38,39 @@ Example Linux setup with Certbot webroot validation:
 6. Automate renewal with Certbot's systemd timer, then restart the Node service after successful renewal. For example, configure a deploy hook to run `systemctl restart imagebot` (replace with the actual service name), and verify renewal with `sudo certbot renew --dry-run`.
 
 For local development without certificates, set `DEV_HTTP=true` and `NODE_ENV` to anything other than `production`; the app then serves plain HTTP on `PORT` and does not start the redirect/ACME listener. Never enable this mode in production. In production, leave `DEV_HTTP=false`, use `PORT=443`, and set `HTTP_PORT=80`.
+
+### Run behind NGINX
+
+NGINX can terminate HTTPS and proxy requests to the Node app over loopback. Set `DEV_HTTP=false`, `NGINX_MODE=true`, `NGINX_HOST=127.0.0.1`, and `NGINX_PORT=3000` in `.env`. `PORT` remains the direct HTTPS port and is ignored in NGINX mode. With proxy mode enabled, Node does not load TLS certificates or open ports 80/443; it listens only on the configured loopback address and upstream port. Express trusts forwarded protocol information only from loopback, so admin routes still require HTTPS at the public edge. Do not expose the upstream port to the network.
+
+Example NGINX configuration (adjust certificate paths and hostname for your server):
+
+```nginx
+server {
+	listen 80;
+	server_name christopherdonner.ca www.christopherdonner.ca;
+	return 301 https://christopherdonner.ca$request_uri;
+}
+
+server {
+	listen 443 ssl;
+	server_name christopherdonner.ca;
+
+	ssl_certificate /etc/letsencrypt/live/christopherdonner.ca/fullchain.pem;
+	ssl_certificate_key /etc/letsencrypt/live/christopherdonner.ca/privkey.pem;
+
+	location / {
+		proxy_pass http://127.0.0.1:3000;
+		proxy_http_version 1.1;
+		proxy_set_header Host $host;
+		proxy_set_header X-Real-IP $remote_addr;
+		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+		proxy_set_header X-Forwarded-Proto $scheme;
+	}
+}
+```
+
+Configure DNS and firewall access for NGINX on ports 80 and 443, and keep port 3000 private. Use the explicit `127.0.0.1` upstream rather than `localhost`, which may resolve to IPv6 while Node is bound to IPv4. Validate NGINX with `sudo nginx -t`, reload it, start the Node app, and confirm the app logs `NGINX upstream listening on http://127.0.0.1:3000`.
 
 ### Windows Certbot certificate access (`EPERM`)
 
